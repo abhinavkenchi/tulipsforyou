@@ -378,7 +378,7 @@ function resize() {
 }
 
 /* ---------- Gestures ---------- */
-const view = { yaw: 0, pitch: .12, panX: 0, panY: 0, zoom: 1 };
+const view = { yaw: 0, pitch: .12, panX: 0, panY: 0 };
 const goal = { ...view };
 const fingers = new Map();
 let holdTimer = 0, holding = false, holdPointerId = null, travel = 0, lastTap = 0, touchedAt = -9;
@@ -386,7 +386,7 @@ const clock = () => performance.now() / 1000;
 const cancelHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
 const pair = () => {
   const [a, b] = [...fingers.values()];
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 };
 
 cv.addEventListener('pointerdown', e => {
@@ -424,11 +424,10 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - f.x, dy = e.clientY - f.y;
   const width = cv.clientWidth || innerWidth, height = cv.clientHeight || innerHeight;
   f.x = e.clientX; f.y = e.clientY; touchedAt = clock();
-  if (before) {                                   // two fingers: 3D rotate + pinch zoom
+  if (before) {                                   // two fingers: 3D rotate
     const now = pair();
     goal.yaw += (now.x - before.x) / width * 4.5;
     goal.pitch = clamp(goal.pitch + (now.y - before.y) / height * 3, -.9, 1.1);
-    if (before.d > 10) goal.zoom = clamp(goal.zoom * now.d / before.d, .5, 2.4);
     return;
   }
   travel += Math.hypot(dx, dy);
@@ -449,7 +448,7 @@ function lift(e) {
   }
   if (fingers.size === 0) {
     if (e.pointerType === 'mouse' && travel < 12 && e.type === 'pointerup') {
-      if (clock() - lastTap < .35) { Object.assign(goal, { yaw: 0, pitch: .12, panX: 0, panY: 0, zoom: 1 }); view.yaw %= TAU; document.body.classList.remove('hide'); }
+      if (clock() - lastTap < .35) { Object.assign(goal, { yaw: 0, pitch: .12, panX: 0, panY: 0 }); view.yaw %= TAU; document.body.classList.remove('hide'); }
       lastTap = clock();
     }
   } else travel = 999;
@@ -457,8 +456,6 @@ function lift(e) {
 cv.addEventListener('pointerup', lift);
 cv.addEventListener('pointercancel', lift);
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('wheel', e => { e.preventDefault(); goal.zoom = clamp(goal.zoom * Math.exp(-e.deltaY * .0012), .5, 2.4); }, { passive: false });
-
 /* ---------- Name box ---------- */
 const input = document.getElementById('word');
 let name = 'Anshika', previewUntil = 0;
@@ -509,7 +506,7 @@ function frame() {
   gl.uniform1f(u.uT, now); gl.uniform1f(u.uMix, mixV); gl.uniform1f(u.uOpen, openV); gl.uniform1f(u.uAge, age);
   gl.uniform1f(u.uAsp, asp); gl.uniform1f(u.uF, Math.min(2.8, 3.55 * asp));
   gl.uniform1f(u.uPs, Math.max(1.8, Math.min(cv.height, cv.width * 1.2) / 340));
-  gl.uniform1f(u.uZoom, view.zoom);
+  gl.uniform1f(u.uZoom, 1);
   gl.uniform2f(u.uRot, view.yaw + sway, view.pitch);
   gl.uniform2f(u.uPan, view.panX, view.panY);
   gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
