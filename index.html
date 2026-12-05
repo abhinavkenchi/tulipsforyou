@@ -239,19 +239,12 @@ function textPoints(text) {
   let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2)
     if (d[(y * W + x) * 4 + 3] > 128) { px.push(x, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const textCount = Math.floor(N * .3);
   const out = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) out[i * 3] = 5;
   if (!px.length) return out;
   const scale = Math.min(2.5 / (x1 - x0 + 1), 1.7 / (y1 - y0 + 1));
-  const order = Uint32Array.from({ length: N }, (_, i) => i);
-  for (let i = 0; i < textCount; i++) {
-    const pick = i + Math.floor(Math.random() * (N - i));
-    const point = order[pick];
-    order[pick] = order[i];
-    order[i] = point;
+  for (let i = 0; i < N; i++) {
     const k = (Math.random() * px.length / 2 | 0) * 2;
-    const offset = point * 3;
+    const offset = i * 3;
     out[offset] = (px[k] + Math.random() * 2 - (x0 + x1) / 2) * scale;
     out[offset + 1] = ((y0 + y1) / 2 - px[k + 1] - Math.random() * 2) * scale;
     out[offset + 2] = (Math.random() - .5) * .06;
@@ -293,7 +286,7 @@ void main() {
   float o = uOpen, moment = 0.0;
   if (aDelay > 0.0) {                                     // flower dots
     float h1 = fract(sin(aDelay * 91.7) * 4375.85), h2 = fract(sin(aDelay * 47.3) * 9631.17);
-    float first = smoothstep(0.0, 1.0, clamp((uAge - h1 * 7.0) / (6.0 + 5.0 * h2), 0.0, 1.0));
+    float first = smoothstep(0.0, 1.0, clamp((uAge - h1 * 3.0) / (3.0 + 2.0 * h2), 0.0, 1.0));
     float cycle = 0.5 + 0.5 * cos(max(0.0, uAge - h1 * 7.0 - 11.0) * (0.17 + 0.2 * h2));
     o = first * mix(0.08, 1.0, cycle);
     moment = o;
@@ -316,8 +309,6 @@ void main() {
   vec2 flowerXY = f.xy * uF / fw * uZoom * vec2(1.0 / uAsp, 1.0) + uPan;
   vec2 textXY = aText.xy * uTextF / 5.0 * vec2(1.0 / uAsp, 1.0);
   vec2 ndc = mix(flowerXY, textXY, m);
-  float fly = sin(m * 3.14159);
-  ndc += fly * 0.18 * vec2(sin(s * 91.0 + uT * 2.0) / uAsp * 0.5, cos(s * 57.0 + uT * 1.6) * 0.5);
   float z = mix(f.z, aText.z, m);
   gl_Position = vec4(ndc, -z * 0.2, 1.0);
   float big = step(0.985, s);
@@ -526,7 +517,7 @@ function frame() {
   const now = clock(), dt = Math.min(.05, now - last); last = now;
   const wantName = holding || spaceHeld || now < previewUntil;
   mixV = clamp(mixV + (wantName ? dt / 1.3 : -dt / 1.3));
-  openV = Math.min(1, openV + dt / 3.5);
+  openV = Math.min(1, openV + dt / 2.0);
   age += dt;
   for (const k in view) view[k] += (goal[k] - view[k]) * .16;
   const sway = Math.sin(now * .35) * .16 * smooth(1, 4, now - touchedAt);
