@@ -17,19 +17,10 @@
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; background: #020104; font-family: system-ui, sans-serif; }
   body { height: 100vh; height: 100dvh; background: #020104; }
   canvas#gl { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; touch-action: none; }
-  #ui { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
-  input, button { font: inherit; font-size: 16px; color: #eee; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 99px; padding: 8px 14px; }
-  input { width: 170px; text-align: center; -webkit-user-select: text; user-select: text; }
-  .hide #ui { display: none; }
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
-<form id="ui">
-  <input id="word" placeholder="name or word" maxlength="24" autocomplete="off" autocapitalize="off">
-  <button>Set</button>
-  <button type="button" id="hide">Hide</button>
-</form>
 <script>
 const cv = document.getElementById('gl');
 const gl = cv.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
@@ -479,7 +470,7 @@ function lift(e) {
   }
   if (fingers.size === 0) {
     if (e.pointerType === 'mouse' && travel < 12 && e.type === 'pointerup') {
-      if (clock() - lastTap < .35) { Object.assign(goal, { yaw: 0, pitch: .12, roll: 0, panX: 0, panY: 0 }); view.yaw %= TAU; document.body.classList.remove('hide'); }
+      if (clock() - lastTap < .35) { Object.assign(goal, { yaw: 0, pitch: .12, roll: 0, panX: 0, panY: 0 }); view.yaw %= TAU; }
       lastTap = clock();
     }
   } else travel = 999;
@@ -487,20 +478,10 @@ function lift(e) {
 cv.addEventListener('pointerup', lift);
 cv.addEventListener('pointercancel', lift);
 cv.addEventListener('contextmenu', e => e.preventDefault());
-/* ---------- Name box ---------- */
-const input = document.getElementById('word');
-let name = 'Anshika', previewUntil = 0;
-try { name = localStorage.getItem('tulipName') || name; } catch (_) {}
-function setName(n) { upload('aText', textPoints(toTelugu(n)), 3); }
-document.getElementById('ui').addEventListener('submit', e => {
-  e.preventDefault();
-  const v = input.value.trim(); if (!v) return;
-  name = v; setName(v); input.value = toTelugu(v); input.blur();
-  try { localStorage.setItem('tulipName', v); } catch (_) {}
-  previewUntil = clock() + 5;
-});
-input.addEventListener('focus', () => input.value = '');
-document.getElementById('hide').onclick = () => document.body.classList.add('hide');
+/* ---------- Fixed name ---------- */
+const NAME = 'అంశికా';
+let previewUntil = 0;
+function setName() { upload('aText', textPoints(NAME), 3); }
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space' || e.repeat) return;
   if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input, textarea, select, button'))) return;
@@ -600,7 +581,7 @@ for (const k of ['hair', 'conn']) {
 addEventListener('resize', resize, { passive: true });
 window.visualViewport?.addEventListener('resize', resize, { passive: true });
 resize();
-document.fonts.load('200px TeluguScript', toTelugu(name)).catch(() => {}).then(() => { setName(name); last = clock(); frame(); });
+document.fonts.load('200px TeluguScript', NAME).catch(() => {}).then(() => { setName(); last = clock(); frame(); });
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./service-worker.js').catch(error => {
     console.error('Could not register the app service worker:', error);
