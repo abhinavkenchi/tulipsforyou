@@ -82,10 +82,10 @@ const rnd = (a, b) => a + rand() * (b - a);
 const RED   = { a: [.84,.05,.14], b: [.96,.24,.30], d: [.42,0,.07], pale: [1,.76,.76] };
 const PINK  = { a: [.90,.16,.42], b: [.98,.48,.64], d: [.56,.03,.22], pale: [1,.88,.91] };
 const WHITE = { a: [.86,.80,.78], b: [.98,.95,.90], d: [.80,.50,.58], pale: [1,.98,.96] };
-// 3-4-3 staggered in depth: back row highest, front row lowest, so the dome is dense but nothing crosses
-const HEADS = [[-.50,1.06,-.32,RED], [0,1.12,-.34,WHITE], [.50,1.06,-.32,PINK],
-  [-.76,.68,.04,PINK], [-.255,.74,.08,RED], [.255,.74,.08,WHITE], [.76,.68,.04,RED],
-  [-.50,.32,.38,WHITE], [0,.36,.46,PINK], [.50,.32,.38,RED]]
+// Loose 3-4-3 arrangement with uneven spacing and depth.
+const HEADS = [[-.54,1.04,-.30,RED], [-.04,1.18,-.39,WHITE], [.48,1.02,-.27,PINK],
+  [-.80,.68,.03,PINK], [-.29,.81,.13,RED], [.27,.70,.10,WHITE], [.77,.63,.07,RED],
+  [-.55,.35,.36,WHITE], [.08,.29,.45,PINK], [.56,.43,.38,RED]]
   .map(([x, y, z, c]) => ({ p: [x, y, z], ...c }));
 const HEAD_R = .248;
 const TIE = [0, -.72, .08];
@@ -95,14 +95,14 @@ const LIGHT = norm([-.35, .55, .78]);
    Inner petals use a shell 16% smaller than the outer ones, and neighbours in one ring are
    shingled (one edge slightly outside, the other slightly inside), so petals can never cross. */
 const CUP_H = .46, HALF_ANGLE = 1.15;
-function petalPoint(layer, az, u, v, open) {
+function petalPoint(layer, az, u, v, open, shape = 0) {
   const across = u < .45 ? .55 + .45 * smooth(0, .3, u) : Math.sqrt(Math.max(0, 1 - Math.pow((u - .45) / .55, 2.2)));
   const th = az + v * HALF_ANGLE * across;
-  const profile = .70 * Math.pow(Math.sin(Math.PI * (.05 + .82 * u)), .6) + (open ? .58 : -.05) * Math.pow(u, 1.7);
-  const shingle = 1 + .025 * v;
-  const wave = 1 + .018 * Math.sin(3 * th + u * 7);                 // shared by all layers
+  const profile = (.70 + shape) * Math.pow(Math.sin(Math.PI * (.05 + .82 * u)), .6) + (open ? .58 + shape * 1.8 : -.05) * Math.pow(u, 1.7);
+  const shingle = 1 + .025 * v + shape * .12;
+  const wave = 1 + .018 * Math.sin(3 * th + u * 7 + shape * 12);
   const r = HEAD_R * .96 * profile * shingle * wave * (layer ? .84 : 1);
-  const z = CUP_H * (u * (open ? .90 : 1) + .02 * Math.cos(v * 2.4) * u * u);
+  const z = CUP_H * (u * (open ? .90 + shape : 1) + (.02 + shape * .12) * Math.cos(v * 2.4) * u * u);
   return [r * Math.cos(th), r * Math.sin(th), z];
 }
 function frameAt(center, axis, size) {
@@ -125,8 +125,9 @@ function buildBouquet() {
       const edge = rand() < .17;
       let u = Math.pow(rand(), .85), v = rnd(-1, 1);
       if (edge) { if (rand() < .75) v = (v < 0 ? -1 : 1) * rnd(.96, 1); else u = rnd(.95, 1); }
-      const av = Math.abs(v), q = petalPoint(layer, az, u, v, true);
-      const qu = petalPoint(layer, az, Math.min(1, u + .01), v, true), qv = petalPoint(layer, az, u, v + .02, true);
+      const shape = rnd(-.06, .06);
+      const av = Math.abs(v), q = petalPoint(layer, az, u, v, true, shape);
+      const qu = petalPoint(layer, az, Math.min(1, u + .01), v, true, shape), qv = petalPoint(layer, az, u, v + .02, true, shape);
       let n = fr.dir(norm(cross(qu.map((x, k) => x - q[k]), qv.map((x, k) => x - q[k]))));
       if (n[2] < 0) n = n.map(x => -x);
       const flame = .5 + .5 * Math.sin(v * 15 + Math.sin(u * 8.5 + flameSeed) * 2.1);
@@ -137,7 +138,7 @@ function buildBouquet() {
       const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
       const sh = (.38 + .68 * diff) * (.62 + .38 * smooth(0, .4, u)) * (.88 + .22 * rand()) * (edge ? 1.18 : 1);
       const p = fr.pt(q);
-      set(p, fr.pt(petalPoint(layer, az, u, v, false)), c.map(x => x * sh), d);
+      set(p, fr.pt(petalPoint(layer, az, u, v, false, shape)), c.map(x => x * sh), d);
     }
   }
 
@@ -155,13 +156,18 @@ function buildBouquet() {
   }
 
   HEADS.forEach((H, h) => {
-    const axis = norm([H.p[0] * .34, 1, .42 + H.p[2] * .25]);
+    const axis = norm([H.p[0] * .34 + rnd(-.1, .1), 1, .42 + H.p[2] * .25 + rnd(-.08, .08)]);
     const base = H.p.map((x, k) => x - axis[k] * CUP_H * .5);
-    const fr = frameAt(base, axis, 1), turn = rnd(0, TAU), start = delay.length;
+    const fr = frameAt(base, axis, rnd(.9, 1.1)), turn = rnd(0, TAU), start = delay.length;
     const id = (h + 1) / (HEADS.length + 1);              // tells the shader which flower this is
-    for (let k = 0; k < 6; k++) {
-      const layer = k > 2 ? 1 : 0;
-      petal(fr, layer, turn + (k % 3) * TAU / 3 + layer * TAU / 6, H, 950 * K | 0, id);
+    const petalCount = rand() < .4 ? 5 : 6;
+    const outerCount = Math.ceil(petalCount / 2);
+    for (let k = 0; k < petalCount; k++) {
+      const layer = k >= outerCount ? 1 : 0;
+      const index = layer ? k - outerCount : k;
+      const ringCount = layer ? petalCount - outerCount : outerCount;
+      const az = turn + index * TAU / ringCount + layer * TAU / (ringCount * 2) + rnd(-.12, .12);
+      petal(fr, layer, az, H, 950 * K * 6 / petalCount | 0, id);
     }
     stamens(fr, id);
     ranges.push([start, delay.length]);
@@ -181,14 +187,32 @@ function buildBouquet() {
   });
 
   // broad tulip leaves with parallel veins and a wavy edge
-  const LEAVES = [[-1.14, -.02, -.05], [1.15, -.08, -.08], [-.86, -.34, .30], [.84, -.38, .30], [-1.02, .24, -.30], [1.04, .20, -.32]];
-  LEAVES.forEach(tip => {
-    const d = tip.map((x, k) => x - TIE[k]), side = norm(cross(d, [0, 0, 1])), ph = rnd(0, TAU), sign = tip[0] < 0 ? -1 : 1;
+  const stemAttachment = (head, y) => {
+    let nearest = TIE, distance = Infinity;
+    for (const [index, p] of stems) {
+      const d = Math.abs(p[1] - y);
+      if (index === head && d < distance) { nearest = p; distance = d; }
+    }
+    return nearest;
+  };
+  const LEAVES = [
+    { stem: 0, tip: [-1.14, .02, -.22] },
+    { stem: 2, tip: [.92, .48, .34] },
+    { stem: 3, tip: [-.72, .56, .38] },
+    { stem: 6, tip: [1.18, -.12, -.34] },
+    { stem: 7, tip: [-.48, .34, -.40] },
+    { stem: 9, tip: [.66, .10, .50] }
+  ];
+  LEAVES.forEach(({ stem, tip }) => {
+    const base = stemAttachment(stem, -.18);
+    const d = tip.map((x, k) => x - base[k]), side = norm(cross(d, [0, 0, 1]));
+    const ph = rnd(0, TAU), width = rnd(.82, 1.2), bend = rnd(-.08, .08);
+    const lift = rnd(-.05, .1), droop = rnd(.08, .18);
     const at = (u, v) => {
-      const w = .12 * Math.pow(Math.sin(Math.PI * Math.pow(u, .75)), .7);
-      const p = [0, 1, 2].map(k => TIE[k] + d[k] * u + side[k] * v * w);
-      p[0] += sign * Math.sin(Math.PI * u) * .13;
-      p[1] += Math.sin(Math.PI * u) * .08 - u * u * u * .14;
+      const w = .12 * width * Math.pow(Math.sin(Math.PI * Math.pow(u, .75)), .7);
+      const p = [0, 1, 2].map(k => base[k] + d[k] * u + side[k] * v * w);
+      p[0] += bend * Math.sin(Math.PI * u) + .025 * Math.sin(u * 13 + ph) * u;
+      p[1] += lift * Math.sin(Math.PI * u) - droop * u * u * u;
       p[2] += v * v * w * .85 + .035 * Math.sin(u * 13 + ph) * v * v;
       return p;
     };
@@ -196,7 +220,7 @@ function buildBouquet() {
       const u = rand(), v = rnd(-1, 1), p = at(u, v);
       const vein = Math.abs(v) < .06 ? 1.35 : .82 + .28 * Math.cos(v * 24);
       const sh = vein * rnd(.7, 1.25) * (.45 + .55 * u);
-      set(p, mix(TIE, p, .75), mix([.08, .30, .14], [.34, .66, .36], rand() * u).map(x => x * sh), 0);
+      set(p, mix(base, p, .75), mix([.08, .30, .14], [.34, .66, .36], rand() * u).map(x => x * sh), 0);
       if (j % 30 === 0) samples.push(p);
     }
     for (let j = 0; j < 90; j++) {
@@ -288,7 +312,7 @@ void main() {
     float h1 = fract(sin(aDelay * 91.7) * 4375.85), h2 = fract(sin(aDelay * 47.3) * 9631.17);
     float first = smoothstep(0.0, 1.0, clamp((uAge - h1 * 3.0) / (3.0 + 2.0 * h2), 0.0, 1.0));
     float cycle = 0.5 + 0.5 * cos(max(0.0, uAge - h1 * 7.0 - 11.0) * (0.17 + 0.2 * h2));
-    o = first * mix(0.08, 1.0, cycle);
+    o = first * mix(0.82, 1.0, cycle);
     moment = o;
   }
   vec3 f = mix(aClosed, aOpen, o);
