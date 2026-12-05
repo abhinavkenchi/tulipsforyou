@@ -239,14 +239,22 @@ function textPoints(text) {
   let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2)
     if (d[(y * W + x) * 4 + 3] > 128) { px.push(x, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const textCount = Math.floor(N * .3);
   const out = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) out[i * 3] = 5;
   if (!px.length) return out;
   const scale = Math.min(2.5 / (x1 - x0 + 1), 1.7 / (y1 - y0 + 1));
-  for (let i = 0; i < N; i++) {
+  const order = Uint32Array.from({ length: N }, (_, i) => i);
+  for (let i = 0; i < textCount; i++) {
+    const pick = i + Math.floor(Math.random() * (N - i));
+    const point = order[pick];
+    order[pick] = order[i];
+    order[i] = point;
     const k = (Math.random() * px.length / 2 | 0) * 2;
-    out[i * 3] = (px[k] + Math.random() * 2 - (x0 + x1) / 2) * scale;
-    out[i * 3 + 1] = ((y0 + y1) / 2 - px[k + 1] - Math.random() * 2) * scale;
-    out[i * 3 + 2] = (Math.random() - .5) * .06;
+    const offset = point * 3;
+    out[offset] = (px[k] + Math.random() * 2 - (x0 + x1) / 2) * scale;
+    out[offset + 1] = ((y0 + y1) / 2 - px[k + 1] - Math.random() * 2) * scale;
+    out[offset + 2] = (Math.random() - .5) * .06;
   }
   return out;
 }
@@ -383,7 +391,7 @@ function resize() {
 const view = { yaw: 0, pitch: .12, roll: 0, panX: 0, panY: 0 };
 const goal = { ...view };
 const fingers = new Map();
-let holdTimer = 0, holding = false, holdPointerId = null, travel = 0, lastTap = 0, touchedAt = -9;
+let holdTimer = 0, holding = false, spaceHeld = false, holdPointerId = null, travel = 0, lastTap = 0, touchedAt = -9;
 const clock = () => performance.now() / 1000;
 const cancelHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
 const pair = () => {
@@ -478,6 +486,23 @@ document.getElementById('ui').addEventListener('submit', e => {
 });
 input.addEventListener('focus', () => input.value = '');
 document.getElementById('hide').onclick = () => document.body.classList.add('hide');
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat) return;
+  if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input, textarea, select, button'))) return;
+  e.preventDefault();
+  spaceHeld = true;
+});
+document.addEventListener('keyup', e => {
+  if (e.code !== 'Space' || !spaceHeld) return;
+  e.preventDefault();
+  spaceHeld = false;
+  previewUntil = clock() + 5;
+});
+window.addEventListener('blur', () => {
+  if (!spaceHeld) return;
+  spaceHeld = false;
+  previewUntil = clock() + 5;
+});
 
 /* ---------- Render ---------- */
 let mixV = 0, openV = 0, age = 0, last = clock();
@@ -499,7 +524,7 @@ function blurInto(src, mid, dst) {
 const maxAttr = gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
 function frame() {
   const now = clock(), dt = Math.min(.05, now - last); last = now;
-  const wantName = holding || now < previewUntil;
+  const wantName = holding || spaceHeld || now < previewUntil;
   mixV = clamp(mixV + (wantName ? dt / 1.3 : -dt / 1.3));
   openV = Math.min(1, openV + dt / 3.5);
   age += dt;
@@ -543,7 +568,7 @@ function frame() {
   blurInto(T.scene, T.a, T.b);
   blurInto(T.b, T.c, T.d);
   pass(comp, null, { uScene: T.scene, uNear: T.b, uFar: T.d });
-  gl.uniform1f(comp.u.uGlow, lerp(.42 + .09 * Math.sin(now * 1.4), .62, mixV));
+  gl.uniform1f(comp.u.uGlow, lerp(.42 + .09 * Math.sin(now * 1.4), .32, mixV));
   drawQuad(comp);
   requestAnimationFrame(frame);
 }
